@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Something went wrong{% endblock %}
+{% block content %}
+<div class="narrow">
+  <div class="card empty">
+    {{ icon('info') }}
+    <h1 style="font-size:1.25rem">Sorry</h1>
+    <p>{{ message }}</p>
+    <a class="btn" href="{{ url_for('home') }}">Go to home</a>
+  </div>
+</div>
+{% endblock %}

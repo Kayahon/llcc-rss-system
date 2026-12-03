@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Today{% endblock %}
+{% block content %}
+{% set photos = (day.photos | fromjson) if day else {} %}
+{% set have = photos | length %}
+{% set short = [MIN_PHOTOS - have, 0] | max %}
+{% set submitted = day and day.status != 'in_progress' %}
+
+<div class="page-head">
+  <div>
+    <h1>Today</h1>
+    <p>{{ today_date | longdate }}</p>
+  </div>
+  {% if day and day.late_minutes %}<span class="badge b-late">{{ icon('alert') }}Late {{ day.late_minutes | hm }}</span>{% endif %}
+</div>
+
+<ol class="steps" aria-label="Today's progress">
+  <li class="{{ 'done' if day else 'current' }}">Time in{% if day %}<span class="sr-only"> — done</span>{% endif %}</li>
+  <li class="{{ 'done' if day and not short else ('current' if day and not submitted else '') }}">Photos {% if day %}{{ [have, MIN_PHOTOS] | min }}/{{ MIN_PHOTOS }}{% endif %}</li>
+  <li class="{{ 'done' if day and day.time_out else ('current' if day and not short else '') }}">Time out{% if day and day.time_out %}<span class="sr-only"> — done</span>{% endif %}</li>
+  <li class="{{ 'done' if submitted else ('current' if day and day.time_out and not short else '') }}">Submit{% if submitted %}<span class="sr-only"> — done</span>{% endif %}</li>
+</ol>
+
+{% if not day %}
+  <section class="card center" aria-labelledby="clock-label">
+    <p id="clock-label" class="muted" style="margin:0">Current time</p>
+    <p class="clock"><time>{{ now_t | t12 }}</time></p>
+    <p class="muted">Duty starts at <b>{{ start | t12 }}</b>. Timing in later is marked late.</p>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="action" value="time_in">
+      {% if now_t < earliest %}
+        <button class="btn-lg btn-block" disabled>Time in opens at {{ earliest | t12 }}</button>
+      {% elif now_t > latest %}
+        <button class="btn-lg btn-block" disabled>Time in is closed for today</button>
+      {% else %}
+        <button class="btn-lg btn-block">{{ icon('clock') }}Time in</button>
+      {% endif %}
+    </form>
+    <p class="muted small" style="margin:12px 0 0">You can add your before and after photos anytime today.</p>
+  </section>
+
+{% elif day.status == 'in_progress' %}
+  <section class="card" aria-labelledby="att-h">
+    <h2 id="att-h" class="sr-only">Attendance</h2>
+    <div class="punch">
+      <div><span class="k">Time in</span><span class="v">{{ day.time_in | t12 }}</span></div>
+      <div><span class="k">Time out</span><span class="v">{{ day.time_out | t12 }}</span></div>
+    </div>
+    {% if day.time_out %}
+      <p style="margin:0">Time rendered: <b>{{ day.computed_minutes | hm }}</b></p>
+    {% else %}
+      <details class="confirm">
+        <summary class="btn btn-lg btn-block btn-secondary">
+          <span class="when-closed">{{ icon('logout') }}Time out</span><span class="when-open">Cancel</span></summary>
+        <div class="confirm-panel">
+          <p><b>Time out now?</b><br>The current time will be recorded. You can only time out once today.</p>
+          <form method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="action" value="time_out">
+            <button class="btn-lg btn-block">{{ icon('check') }}Yes, time out now</button>
+          </form>
+        </div>
+      </details>
+    {% endif %}
+  </section>
+
+  <section class="card" aria-labelledby="ph-h">
+    <div class="card-title">
+      <h2 id="ph-h">Photos</h2>
+      <span class="badge {{ 'b-approved' if not short else '' }}">{{ have }} added{{ ' · ready' if not short }}</span>
+    </div>
+    <p class="muted small">Add at least {{ MIN_PHOTOS }} photos of the area you cleaned (a before and an after). You can add more.</p>
+    {% with editable=true %}{% include "_photo_slots.html" %}{% endwith %}
+  </section>
+
+  <section class="card">
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="action" value="submit">
+      {% if not day.time_out %}
+        <button class="btn-lg btn-block" disabled aria-describedby="submit-hint">Submit document</button>
+        <p id="submit-hint" class="hint center">Time out first to submit.</p>
+      {% elif short %}
+        <button class="btn-lg btn-block" disabled aria-describedby="submit-hint">Submit document</button>
+        <p id="submit-hint" class="hint center">Add {{ short }} more photo{{ 's' if short > 1 }} to submit.</p>
+      {% else %}
+        <button class="btn-lg btn-block">{{ icon('send') }}Submit document</button>
+      {% endif %}
+    </form>
+    <p class="muted small center" style="margin:10px 0 0">Submit by 11:59 PM. Unsubmitted documents become Incomplete.</p>
+  </section>
+
+{% else %}
+  <section class="card center">
+    <p><span class="badge b-{{ day.status }}">{{ STATUS_LABELS[day.status] }}</span></p>
+    <p class="clock" style="font-size:2rem">{{ day.computed_minutes | hm }}</p>
+    <p class="muted">{{ day.time_in | t12 }} – {{ day.time_out | t12 }}</p>
+    {% if day.status == 'returned' %}
+      <div class="alert alert-error" role="alert">{{ icon('alert') }}<span>Returned: {{ day.remarks }}</span></div>
+    {% endif %}
+    <a class="btn btn-block" href="{{ url_for('view_day', day_id=day.id) }}">{{ 'Fix and resubmit' if day.status == 'returned' else 'View document' }}</a>
+  </section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1e3a8a">
+  <title>{% block title %}Cleaning Duty{% endblock %} · {{ school_name }}</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='llcc-seal-256.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+{% include "_icons.html" %}
+<a class="skip-link" href="#main">Skip to main content</a>
+
+{% set logged_in = current_user and not current_user.must_change_password %}
+{% if logged_in %}
+  {% set ep = request.endpoint %}
+  {% set r = current_user.role %}
+  {% set items = [] %}
+  {% if r == 'student' %}
+    {% set _ = items.append(('today_view', 'Today', 'clock', ('today_view',), 0)) %}
+    {% set _ = items.append(('my_days', 'Documents', 'file', ('my_days', 'view_day'), 0)) %}
+  {% endif %}
+  {% if r in ('teacher', 'admin') %}
+    {% set _ = items.append(('review', 'Approve', 'check-circle', ('review',), nav_counts.approve)) %}
+    {% set _ = items.append(('my_students', 'Hours' if r == 'admin' else 'Students', 'users', ('my_students', 'student_detail'), 0)) %}
+  {% endif %}
+  {% if is_assistant %}
+    {% set _ = items.append(('check', 'To check', 'check', ('check',), nav_counts.check)) %}
+  {% endif %}
+  {% if r == 'teacher' %}
+    {% set _ = items.append(('assistants', 'Assistants', 'user-plus', ('assistants',), 0)) %}
+  {% endif %}
+  {% if r == 'admin' %}
+    {% set _ = items.append(('admin_students', 'Students', 'user', ('admin_students', 'admin_import'), 0)) %}
+    {% set _ = items.append(('admin_teachers', 'Teachers', 'shield', ('admin_teachers',), 0)) %}
+  {% endif %}
+
+  <header class="app-header">
+    <div class="container">
+      <a class="brand" href="{{ url_for('home') }}">
+        <img class="seal" src="{{ url_for('static', filename='llcc-seal-256.png') }}" alt="" width="40" height="40">
+        <span>Cleaning Duty<small>{{ school_name }}</small></span>
+      </a>
+      <nav class="top-nav" aria-label="Main">
+        {% for endpoint, label, ic, active, count in items %}
+          <a href="{{ url_for(endpoint) }}" {% if ep in active %}aria-current="page"{% endif %}>
+            {{ icon(ic) }}{{ label }}{% if count %}<span class="nav-count" aria-label="{{ count }} waiting">{{ count }}</span>{% endif %}</a>
+        {% endfor %}
+      </nav>
+      <div class="header-user">
+        <span class="name">{{ current_user.first_name }} {{ current_user.last_name }}</span>
+        <a class="btn btn-ghost btn-icon" href="{{ url_for('change_password') }}" aria-label="Change password" title="Change password">{{ icon('key') }}</a>
+        <form method="post" action="{{ url_for('logout') }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn-ghost btn-icon" aria-label="Log out" title="Log out">{{ icon('logout') }}</button>
+        </form>
+      </div>
+    </div>
+  </header>
+
+  <nav class="bottom-nav" aria-label="Main (mobile)">
+    {% for endpoint, label, ic, active, count in items %}
+      <a href="{{ url_for(endpoint) }}" {% if ep in active %}aria-current="page"{% endif %}>
+        {{ icon(ic, 'icon-lg') }}<span>{{ label }}</span>
+        {% if count %}<span class="nav-count" aria-label="{{ count }} waiting">{{ count }}</span>{% endif %}</a>
+    {% endfor %}
+  </nav>
+{% endif %}
+
+<main id="main" tabindex="-1">
+  <div class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+      <div class="alerts">
+        {% for cat, msg in messages %}
+          <div class="alert alert-{{ cat }}" role="{{ 'alert' if cat == 'error' else 'status' }}">
+            {{ icon({'success': 'check-circle', 'error': 'alert', 'warning': 'alert', 'info': 'info'}.get(cat, 'info')) }}<span>{{ msg }}</span></div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </div>
+</main>
+<footer class="footer"><div class="container">{{ school_name }} · Cleaning Duty Log</div></footer>
+</body>
+</html>

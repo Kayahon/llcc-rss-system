@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Students{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Students</h1><p>{{ rows | length }} student{{ 's' if rows | length != 1 }}</p></div>
+  <div class="row">
+    <a class="btn btn-sm" href="{{ url_for('admin_import') }}">{{ icon('upload') }}Import CSV</a>
+    <a class="btn btn-secondary btn-sm" href="{{ url_for('export_xlsx') }}">{{ icon('download') }}Excel report</a>
+  </div>
+</div>
+
+<form class="card" method="get" role="search" style="margin-bottom:12px">
+  <div class="field-row" style="align-items:end">
+    <div><label for="q" style="margin-top:0">Search</label><input type="search" id="q" name="q" value="{{ args.q or '' }}" placeholder="Name or student ID"></div>
+    <div><label for="teacher" style="margin-top:0">Teacher</label>
+      <select id="teacher" name="teacher"><option value="">All teachers</option><option value="none" {{ 'selected' if args.teacher == 'none' }}>Not assigned</option>
+        {% for t in teachers %}<option value="{{ t.id }}" {{ 'selected' if args.teacher == t.id|string }}>{{ t.last_name }}, {{ t.first_name }}</option>{% endfor %}</select></div>
+    <div><button class="btn-block">{{ icon('search') }}Filter</button></div>
+  </div>
+</form>
+
+{% if rows %}
+<ul class="list" aria-label="Students">
+  {% for s in rows %}
+    <li class="list-item" style="flex-wrap:wrap{{ ';opacity:.6' if not s.active }}">
+      <span class="main" style="flex-basis:200px">
+        <span class="title">{{ s.last_name }}, {{ s.first_name }}{{ ' (inactive)' if not s.active }}</span>
+        <span class="meta"><span>{{ s.login_id }}</span><span>{{ s.program or '' }} {{ s.section or '' }}</span>
+          <span><b>{{ s.approved | hm }}</b> approved</span>{% if s.lates %}<span class="badge b-late">Late ×{{ s.lates }}</span>{% endif %}</span>
+      </span>
+      <form method="post" action="{{ url_for('admin_student_update', sid=s.id) }}" class="row" style="flex:1 1 220px">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="action" value="assign">
+        <input type="hidden" name="back" value="{{ request.full_path }}">
+        <label for="t-{{ s.id }}" class="sr-only">Teacher for {{ s.first_name }} {{ s.last_name }}</label>
+        <select id="t-{{ s.id }}" name="teacher_id" class="grow" style="width:auto;flex:1">
+          <option value="">No teacher</option>
+          {% for t in teachers %}<option value="{{ t.id }}" {{ 'selected' if s.teacher_id == t.id }}>{{ t.last_name }}, {{ t.first_name }}</option>{% endfor %}
+        </select>
+        <button class="btn-secondary btn-sm">Save</button>
+      </form>
+      <div class="row">
+        <details class="confirm confirm-inline">
+          <summary class="btn btn-ghost btn-sm"><span class="when-closed">Reset password<span class="sr-only"> for {{ s.first_name }} {{ s.last_name }}</span></span><span class="when-open">Cancel</span></summary>
+          <div class="confirm-panel">
+            <p>Reset {{ s.first_name }}'s password to their student ID?</p>
+            <form method="post" action="{{ url_for('admin_student_update', sid=s.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="reset">
+              <input type="hidden" name="back" value="{{ request.full_path }}">
+              <button class="btn-sm btn-block">Yes, reset</button></form>
+          </div>
+        </details>
+        <form method="post" action="{{ url_for('admin_student_update', sid=s.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="toggle">
+          <input type="hidden" name="back" value="{{ request.full_path }}">
+          <button class="btn-ghost btn-sm">{{ 'Deactivate' if s.active else 'Activate' }}<span class="sr-only"> {{ s.first_name }} {{ s.last_name }}</span></button></form>
+      </div>
+    </li>
+  {% endfor %}
+</ul>
+{% else %}
+  <div class="card empty">{{ icon('users') }}<p>No students found.</p><a class="btn" href="{{ url_for('admin_import') }}">Import from CSV</a></div>
+{% endif %}
+{% endblock %}

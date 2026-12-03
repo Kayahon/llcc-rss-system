@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}{{ 'To check' if mode == 'check' else 'Approve' }}{% endblock %}
+{% block content %}
+{% if mode == 'check' %}
+  <div class="page-head"><div>
+    <h1>To check</h1>
+    <p>Mark good documents as checked so the teacher can approve them, or return them with a reason.</p>
+  </div></div>
+{% else %}
+  <div class="page-head"><div><h1>Approve documents</h1></div></div>
+  <nav class="tabs" aria-label="Document status">
+    {% for t, label in [('checked','Ready to approve'), ('submitted','Not yet checked'), ('incomplete','Incomplete'), ('approved','Approved'), ('returned','Returned')] %}
+      <a href="{{ url_for('review', tab=t) }}" {% if tab == t %}aria-current="page"{% endif %}>{{ label }}
+        {% if counts.get(t) and t != 'approved' %}<span class="count">{{ counts[t] }}</span>{% endif %}</a>
+    {% endfor %}
+  </nav>
+{% endif %}
+
+{% set actionable = (mode == 'check') or tab in ('checked', 'submitted') %}
+{% if mode == 'approve' and actionable and days %}
+  <p class="hint" style="margin:-6px 0 12px">Tick documents and tap <b>Approve selected</b>. Late documents are skipped — open them to decide the hours.</p>
+{% endif %}
+{% for d in days %}
+  {% set need = [] %}
+  <article class="review-card {{ 'late' if d.late_minutes }}" aria-labelledby="who-{{ d.id }}">
+    <div class="review-head">
+      {% if actionable %}
+        <input type="checkbox" name="day_id" value="{{ d.id }}" form="bulk" class="pick" id="pick-{{ d.id }}">
+        <label for="pick-{{ d.id }}" class="sr-only">Select {{ d.first_name }} {{ d.last_name }}, {{ d.day | longdate }}</label>
+      {% endif %}
+      <div class="who">
+        <b id="who-{{ d.id }}">{{ d.last_name }}, {{ d.first_name }}</b>
+        <small>{{ d.login_id }} · {{ d.program or '' }} {{ d.section or '' }}</small>
+      </div>
+      <span class="badge b-{{ d.status }}">{{ STATUS_LABELS[d.status] }}</span>
+    </div>
+    <div class="facts">
+      <span>{{ icon('calendar') }}{{ d.day | longdate }}</span>
+      <span>{{ icon('clock') }}{{ d.time_in | t12 }} – {{ d.time_out | t12 }}</span>
+      <span><b>{{ (d.credited_minutes if d.status == 'approved' else d.computed_minutes) | hm }}</b></span>
+      {% if d.late_minutes %}<span class="badge b-late">{{ icon('alert') }}Late {{ d.late_minutes | hm }}</span>{% endif %}
+      {% if mode == 'approve' %}<a href="{{ url_for('student_detail', sid=d.student_id) }}">Total: {{ totals.get(d.student_id, 0) | hm }}</a>{% endif %}
+      {% if d.checked_by_name %}<span>{{ icon('check') }}Checked by {{ d.checked_by_name }}</span>{% endif %}
+      {% if d.status == 'approved' %}<span>Approved by {{ d.approved_by_name }}</span>{% endif %}
+    </div>
+    {% with day=d %}{% include "_doc_photos.html" %}{% endwith %}
+    {% if flags.get(d.id) %}
+      <div class="alert alert-warning" style="margin-top:10px">{{ icon('alert') }}<div><b>Double-check:</b><ul>{% for f in flags[d.id] %}<li>{{ f }}</li>{% endfor %}</ul></div></div>
+    {% endif %}
+    {% if d.remarks %}<p class="small" style="margin:10px 0 0"><b>Remarks:</b> {{ d.remarks }}</p>{% endif %}
+
+    {% if mode == 'check' %}
+      <form method="post" action="{{ url_for('decide') }}" class="review-actions">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="day_id" value="{{ d.id }}">
+        <input type="hidden" name="back" value="{{ request.full_path }}">
+        <div>
+          <label for="rm-{{ d.id }}" class="sr-only">Reason for returning</label>
+          <input type="text" id="rm-{{ d.id }}" name="remarks" placeholder="Reason (needed to return)">
+        </div>
+        <div class="btns">
+          <button name="action" value="return" class="btn-danger">Return</button>
+          <button name="action" value="check" class="btn-success">{{ icon('check') }}Checked</button>
+        </div>
+      </form>
+    {% elif tab in ('checked', 'submitted', 'incomplete') %}
+      <div class="actions">
+        <a class="btn btn-secondary" href="{{ url_for('view_day', day_id=d.id, back=request.full_path) }}">Open / return</a>
+        {% if d.late_minutes or not d.time_out %}
+          <a class="btn" href="{{ url_for('view_day', day_id=d.id, back=request.full_path) }}">Decide hours</a>
+        {% else %}
+          <form method="post" action="{{ url_for('decide') }}" class="inline" style="display:flex">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="day_id" value="{{ d.id }}">
+            <input type="hidden" name="back" value="{{ request.full_path }}">
+            <button name="action" value="approve" class="btn-success" style="flex:1">{{ icon('check') }}Approve {{ d.computed_minutes | hm }}</button>
+          </form>
+        {% endif %}
+      </div>
+    {% else %}
+      <div class="actions"><a class="btn btn-secondary" href="{{ url_for('view_day', day_id=d.id, back=request.full_path) }}">Open document</a></div>
+    {% endif %}
+  </article>
+{% else %}
+  <div class="card empty">{{ icon('check-circle') }}<p>All caught up. Nothing here right now.</p></div>
+{% endfor %}
+
+{% if days and actionable %}
+  <form method="post" action="{{ url_for('decide') }}" id="bulk" class="bulk-bar">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="back" value="{{ request.full_path }}">
+    <button type="button" class="btn-secondary btn-sm" onclick="document.querySelectorAll('.pick').forEach(c => c.checked = true)">Select all</button>
+    {% if mode == 'check' %}
+      <button name="action" value="check" class="btn-success btn-sm">{{ icon('check') }}Mark selected checked</button>
+    {% else %}
+      <button name="action" value="approve" class="btn-success btn-sm">{{ icon('check') }}Approve selected</button>
+    {% endif %}
+  </form>
+{% endif %}
+{% endblock %}

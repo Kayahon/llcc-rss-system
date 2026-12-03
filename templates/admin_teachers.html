@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Teachers{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Teachers &amp; admins</h1></div>
+  <a class="btn btn-secondary btn-sm" href="{{ url_for('export_xlsx') }}">{{ icon('download') }}Excel report</a>
+</div>
+
+<ul class="list" aria-label="Staff accounts">
+  {% for u in staff %}
+    <li class="list-item" style="flex-wrap:wrap{{ ';opacity:.6' if not u.active }}">
+      <span class="main" style="flex-basis:220px">
+        <span class="title">{{ u.last_name }}, {{ u.first_name }}{{ ' (inactive)' if not u.active }}</span>
+        <span class="meta"><span>{{ u.login_id }}</span><span>{{ u.role | capitalize }}</span>
+          {% if u.role == 'teacher' %}<span>{{ u.students }} students</span><span>{{ u.assistants }} assistants</span>
+          {% if u.waiting %}<span class="badge b-submitted">{{ u.waiting }} waiting</span>{% endif %}{% endif %}</span>
+      </span>
+      <div class="row">
+        <details class="confirm confirm-inline">
+          <summary class="btn btn-ghost btn-sm"><span class="when-closed">Reset password<span class="sr-only"> for {{ u.login_id }}</span></span><span class="when-open">Cancel</span></summary>
+          <div class="confirm-panel">
+            <p>Give {{ u.login_id }} a new temporary password?</p>
+            <form method="post">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="user_id" value="{{ u.id }}">
+              <button name="action" value="reset" class="btn-sm btn-block">Yes, reset</button></form>
+          </div>
+        </details>
+        {% if u.id != current_user.id %}
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="user_id" value="{{ u.id }}">
+          <button name="action" value="toggle" class="btn-ghost btn-sm">{{ 'Deactivate' if u.active else 'Activate' }}<span class="sr-only"> {{ u.login_id }}</span></button></form>
+        {% endif %}
+      </div>
+    </li>
+  {% endfor %}
+</ul>
+
+<form method="post" class="card" style="margin-top:16px">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="action" value="create">
+  <h2>Add teacher or admin</h2>
+  <div class="field-row">
+    <div><label for="t_fn">First name</label><input type="text" id="t_fn" name="first_name" required autocomplete="off"></div>
+    <div><label for="t_ln">Last name</label><input type="text" id="t_ln" name="last_name" required autocomplete="off"></div>
+    <div><label for="t_id">Username</label><input type="text" id="t_id" name="login_id" required autocomplete="off" autocapitalize="none" placeholder="e.g. mreyes"></div>
+    <div><label for="t_role">Role</label><select id="t_role" name="role"><option value="teacher">Teacher</option><option value="admin">Admin</option></select></div>
+  </div>
+  <div class="actions"><button>Create account</button></div>
+  <p class="hint">A temporary password is shown once after creating the account.</p>
+</form>
+{% endblock %}

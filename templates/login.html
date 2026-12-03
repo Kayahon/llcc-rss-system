@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Log in{% endblock %}
+{% block content %}
+<div class="narrow">
+  <div class="center" style="margin:16px 0 20px">
+    <img class="seal seal-lg" src="{{ url_for('static', filename='llcc-seal-256.png') }}" alt="{{ school_name }} official seal" width="96" height="96">
+    <h1 style="margin:0">Cleaning Duty</h1>
+    <p class="muted">{{ school_name }}</p>
+  </div>
+  <form method="post" class="card">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="login_id" style="margin-top:0">Student ID or username</label>
+    <input type="text" id="login_id" name="login_id" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
+    <label for="password">Password</label>
+    <input type="password" id="password" name="password" autocomplete="current-password" required>
+    <div class="actions"><button class="btn-lg btn-block">Log in</button></div>
+    <p class="hint center" style="margin-top:12px">First time? Your password is your student ID. Forgot it? Ask your teacher or the admin office.</p>
+  </form>
+  <p class="hint center" style="margin-top:16px">Your attendance times and photos are used only to verify your cleaning duty and are seen only by you,
+    your teacher, their assistants and the admin office (Data Privacy Act of 2012).</p>
+</div>
+{% endblock %}

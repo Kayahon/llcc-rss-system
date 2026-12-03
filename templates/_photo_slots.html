@@ -1,0 +1,26 @@
+{# Photo upload grid. Needs: day, need (required slots), editable (bool) #}
+{% set photos = day.photos | fromjson %}
+<div class="photo-grid">
+  {% for slot, label in SLOTS.items() %}
+    {% set needed = slot in need %}
+    {% set p = photos.get(slot) %}
+    <div class="photo-slot {{ 'done' if p }}">
+      <div class="slot-name"><span>{{ label }}</span>
+        {% if p %}{{ icon('check-circle') }}<span class="sr-only">uploaded</span>{% endif %}</div>
+      {% if p %}
+        <a href="{{ url_for('photo', day_id=day.id, slot=slot) }}" target="_blank" rel="noopener">
+          <img class="thumb" src="{{ url_for('photo', day_id=day.id, slot=slot) }}" alt="{{ label }} photo, uploaded {{ p.uploaded | dt }}" loading="lazy"></a>
+      {% else %}
+        <div class="thumb-empty">{{ icon('camera', 'icon-lg') }}</div>
+      {% endif %}
+      {% if editable %}
+        <form method="post" action="{{ url_for('upload_photo', day_id=day.id, slot=slot) }}" enctype="multipart/form-data">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input class="sr-only" type="file" id="f-{{ slot }}" name="photo" accept="image/*" onchange="this.form.submit()">
+          <label for="f-{{ slot }}" class="btn {{ 'btn-secondary' if p }} btn-sm">{{ icon('camera') }}{{ 'Retake' if p else 'Add photo' }}<span class="sr-only"> — {{ label }}</span></label>
+          <noscript><button class="btn-sm btn-block">Upload</button></noscript>
+        </form>
+      {% endif %}
+    </div>
+  {% endfor %}
+</div>

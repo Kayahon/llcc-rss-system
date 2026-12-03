@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Import students{% endblock %}
+{% block content %}
+<p style="margin-bottom:8px"><a href="{{ url_for('admin_students') }}">{{ icon('back') }}Students</a></p>
+<div class="page-head"><div><h1>Import students</h1><p>Add or update many students at once from a CSV file.</p></div></div>
+
+<div class="grid-2">
+  <form method="post" enctype="multipart/form-data" class="card">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <h2>Upload CSV</h2>
+    <label for="file">CSV file <span class="hint">In Excel: File → Save As → CSV (Comma delimited)</span></label>
+    <input type="file" id="file" name="file" accept=".csv,text/csv" required>
+    <div class="actions"><button>{{ icon('upload') }}Import</button></div>
+  </form>
+  <div class="card">
+    <h2>File format</h2>
+    <p>Required columns: <code>student_id</code>, <code>last_name</code>, <code>first_name</code><br>
+       Optional: <code>program</code>, <code>section</code>, <code>teacher</code> (the teacher's username)</p>
+    <ul class="small muted" style="padding-left:18px">
+      <li>A new student's temporary password is their student ID.</li>
+      <li>Existing students are updated; their records are kept.</li>
+      <li>Create teacher accounts first so the teacher column matches.</li>
+    </ul>
+    <a class="btn btn-secondary btn-sm" href="{{ url_for('admin_import_template') }}">{{ icon('download') }}Download template</a>
+  </div>
+</div>
+
+{% if result %}
+<section class="card" style="margin-top:12px" aria-live="polite">
+  <h2>Result</h2>
+  <p><b>{{ result.added }}</b> added · <b>{{ result.updated }}</b> updated</p>
+  {% if result.problems %}
+    <div class="alert alert-warning">{{ icon('alert') }}<div><b>Rows with problems</b><ul>{% for p in result.problems %}<li>{{ p }}</li>{% endfor %}</ul></div></div>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

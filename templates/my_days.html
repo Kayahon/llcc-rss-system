@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}My documents{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>My documents</h1>
+    <p>Teacher: {{ (teacher.first_name ~ ' ' ~ teacher.last_name) if teacher else 'not assigned yet — ask the admin office' }}</p>
+  </div>
+</div>
+
+<div class="stats">
+  <div class="stat primary"><span class="value">{{ totals.approved | hm }}</span><span class="label">Total approved</span></div>
+  <div class="stat"><span class="value">{{ totals.days }}</span><span class="label">Approved days</span></div>
+  <div class="stat"><span class="value">{{ totals.waiting }}</span><span class="label">Waiting</span></div>
+  <div class="stat"><span class="value">{{ totals.lates }}</span><span class="label">Times late</span></div>
+</div>
+
+{% if days %}
+  <ul class="list" aria-label="Daily documents">
+    {% for d in days %}
+      <li>
+        <a class="list-item" href="{{ url_for('today_view') if d.status == 'in_progress' else url_for('view_day', day_id=d.id) }}">
+          <span class="main">
+            <span class="title">{{ d.day | longdate }}</span>
+            <span class="meta">
+              <span>{{ d.time_in | t12 }} – {{ d.time_out | t12 }}</span>
+              {% if d.late_minutes %}<span class="badge b-late">Late {{ d.late_minutes | hm }}</span>{% endif %}
+            </span>
+            {% if d.status == 'returned' %}<span class="meta" style="color:var(--danger)">{{ d.remarks }}</span>{% endif %}
+          </span>
+          <span class="end">
+            <span class="figure">{{ (d.credited_minutes if d.status == 'approved' else d.computed_minutes) | hm }}</span>
+            <span class="badge b-{{ d.status }}">{{ STATUS_LABELS[d.status] }}</span>
+          </span>
+          {{ icon('chevron', 'chev') }}
+        </a>
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <div class="card empty">{{ icon('file') }}<p>No documents yet.</p><a class="btn" href="{{ url_for('today_view') }}">Go to Today</a></div>
+{% endif %}
+{% endblock %}

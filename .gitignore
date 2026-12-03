@@ -1,0 +1,11 @@
+# Local data - never commit (student records, photos, secrets)
+duty.db
+duty.db-*
+uploads/
+.secret_key
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/

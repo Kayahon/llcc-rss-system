@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Hours' if current_user.role == 'admin' else 'My students' }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ 'Students’ hours' if current_user.role == 'admin' else 'My students' }}</h1>
+    <p>{{ rows | length }} student{{ 's' if rows | length != 1 }} · totals count approved documents only</p>
+  </div>
+  <button type="button" class="btn-secondary btn-sm no-print" onclick="window.print()">{{ icon('printer') }}Print</button>
+</div>
+
+<div class="stats">
+  <div class="stat primary"><span class="value">{{ total.approved | hm }}</span><span class="label">Total approved</span></div>
+  <div class="stat"><span class="value">{{ total.days }}</span><span class="label">Approved days</span></div>
+  <div class="stat"><span class="value">{{ total.waiting | hm }}</span><span class="label">Waiting</span></div>
+  <div class="stat"><span class="value">{{ total.lates }}</span><span class="label">Times late</span></div>
+</div>
+
+<form class="card no-print" method="get" role="search" style="margin-bottom:12px">
+  <div class="field-row" style="align-items:end">
+    <div><label for="q" style="margin-top:0">Search</label><input type="search" id="q" name="q" value="{{ q }}" placeholder="Name or student ID"></div>
+    <div><label for="sort" style="margin-top:0">Sort by</label>
+      <select id="sort" name="sort">
+        {% for v, l in [('name','Name'), ('most','Most hours'), ('least','Fewest hours')] %}
+          <option value="{{ v }}" {{ 'selected' if sort == v }}>{{ l }}</option>{% endfor %}
+      </select></div>
+    <div><button class="btn-block">{{ icon('search') }}Apply</button></div>
+  </div>
+</form>
+
+{% if rows %}
+  <ul class="list" aria-label="Students">
+    {% for s in rows %}
+      <li>
+        <a class="list-item" href="{{ url_for('student_detail', sid=s.id) }}">
+          <span class="main">
+            <span class="title">{{ s.last_name }}, {{ s.first_name }}</span>
+            <span class="meta">
+              <span>{{ s.login_id }}</span>
+              {% if current_user.role == 'admin' %}<span>{{ s.teacher_name or 'No teacher' }}</span>{% endif %}
+              <span>{{ s.days }} day{{ 's' if s.days != 1 }}</span>
+              {% if s.waiting_days %}<span>{{ s.waiting | hm }} waiting</span>{% endif %}
+              {% if s.lates %}<span class="badge b-late">Late ×{{ s.lates }}</span>{% endif %}
+              {% if s.returned %}<span class="badge b-returned">{{ s.returned }} returned</span>{% endif %}
+              {% if s.incomplete %}<span class="badge b-incomplete">{{ s.incomplete }} incomplete</span>{% endif %}
+            </span>
+          </span>
+          <span class="end"><span class="figure">{{ s.approved | hm }}</span><small>approved</small></span>
+          {{ icon('chevron', 'chev') }}
+        </a>
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <div class="card empty">{{ icon('users') }}<p>No students {{ 'match your search' if q else 'assigned to you yet' }}.</p></div>
+{% endif %}
+{% endblock %}

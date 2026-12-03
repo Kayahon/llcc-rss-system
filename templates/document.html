@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}{{ day.last_name }} · {{ day.day }}{% endblock %}
+{% block content %}
+<div class="row spread no-print" style="margin-bottom:12px">
+  <a href="{{ back or (url_for('my_days') if access == 'own' else url_for('home')) }}">{{ icon('back') }}Back</a>
+  <button type="button" class="btn-secondary btn-sm" onclick="window.print()">{{ icon('printer') }}Print / PDF</button>
+</div>
+
+{% if student_can_fix %}
+  <div class="alert alert-error" role="alert">{{ icon('alert') }}
+    <div><b>Returned by {{ day.returned_by_name }}:</b> {{ day.remarks }}<br>Retake the photos that need fixing, then resubmit.</div></div>
+{% endif %}
+
+<article class="card" aria-labelledby="doc-title">
+  <header class="doc-head">
+    <img class="seal" src="{{ url_for('static', filename='llcc-seal-256.png') }}" alt="{{ school_name }} official seal" width="56" height="56">
+    <div>
+      <span class="school">{{ school_name | upper }}</span>
+      <h1 id="doc-title">Daily cleaning duty report</h1>
+    </div>
+  </header>
+  <dl class="kv">
+    <div><dt>Student</dt><dd>{{ day.last_name }}, {{ day.first_name }}</dd></div>
+    <div><dt>Student ID</dt><dd>{{ day.login_id }}</dd></div>
+    <div><dt>Program</dt><dd>{{ day.program or '—' }} {{ day.section or '' }}</dd></div>
+    <div><dt>Date</dt><dd>{{ day.day | longdate }}</dd></div>
+    <div><dt>Time in</dt><dd>{{ day.time_in | t12 }} {% if day.late_minutes %}<span class="badge b-late">Late {{ day.late_minutes | hm }}</span>{% endif %}</dd></div>
+    <div><dt>Time out</dt><dd>{{ day.time_out | t12 }}</dd></div>
+    <div><dt>Time rendered</dt><dd>{{ day.computed_minutes | hm }}</dd></div>
+    <div><dt>Credited</dt><dd>{{ day.credited_minutes | hm if day.status == 'approved' else '—' }}</dd></div>
+    <div><dt>Status</dt><dd><span class="badge b-{{ day.status }}">{{ STATUS_LABELS[day.status] }}</span></dd></div>
+  </dl>
+
+  {% if student_can_fix %}
+    {% with editable=true %}{% include "_photo_slots.html" %}{% endwith %}
+  {% else %}
+    {% include "_doc_photos.html" %}
+  {% endif %}
+
+  {% if day.remarks and not student_can_fix %}<p style="margin:14px 0 0"><b>Remarks:</b> {{ day.remarks }}</p>{% endif %}
+
+  <div class="signs">
+    <div>{{ day.first_name }} {{ day.last_name }}<br><small>Submitted {{ day.submitted_at | dt if day.submitted_at else '—' }}</small></div>
+    <div>{{ day.checked_by_name or '—' }}<br><small>Checked{{ (' ' ~ (day.checked_at | dt)) if day.checked_at }}</small></div>
+    <div>{{ day.approved_by_name or (day.teacher_name or '—') }}<br><small>{{ ('Approved ' ~ (day.approved_at | dt)) if day.approved_at else 'Teacher' }}</small></div>
+  </div>
+</article>
+
+{% if student_can_fix %}
+  <form method="post" action="{{ url_for('resubmit', day_id=day.id) }}" class="no-print" style="margin-top:12px">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="btn-lg btn-block">{{ icon('send') }}Resubmit document</button>
+  </form>
+{% endif %}
+
+{% if flags %}
+  <div class="alert alert-warning no-print" style="margin-top:12px">{{ icon('alert') }}<div><b>Double-check:</b><ul>{% for f in flags %}<li>{{ f }}</li>{% endfor %}</ul></div></div>
+{% endif %}
+
+{% if access == 'check' and day.status == 'submitted' %}
+  <section class="card no-print" aria-labelledby="chk-h" style="margin-top:12px">
+    <h2 id="chk-h">Check this document</h2>
+    <form method="post" action="{{ url_for('decide') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="day_id" value="{{ day.id }}">
+      <input type="hidden" name="back" value="{{ url_for('check') }}">
+      <label for="remarks">Reason <span class="hint">Needed only if you return it</span></label>
+      <input type="text" id="remarks" name="remarks">
+      <div class="actions">
+        <button name="action" value="return" class="btn-danger">Return to student</button>
+        <button name="action" value="check" class="btn-success">{{ icon('check') }}Mark checked</button>
+      </div>
+    </form>
+  </section>
+{% elif access == 'approve' and day.status in ('submitted', 'checked', 'incomplete') %}
+  <section class="card no-print" aria-labelledby="apr-h" style="margin-top:12px">
+    <h2 id="apr-h">Final approval</h2>
+    {% if day.late_minutes %}<div class="alert alert-warning">{{ icon('alert') }}<span>This student was <b>{{ day.late_minutes | hm }} late</b>. Decide the time to credit.</span></div>{% endif %}
+    {% if day.status == 'incomplete' %}<div class="alert alert-info">{{ icon('info') }}<span>Not submitted on time{{ ', and there is no time out' if not day.time_out }}. You can still credit time or return it.</span></div>{% endif %}
+    {% set cm = day.computed_minutes or 0 %}
+    <form method="post" action="{{ url_for('decide') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="day_id" value="{{ day.id }}">
+      <input type="hidden" name="back" value="{{ url_for('review', tab=day.status) }}">
+      <fieldset style="border:0;padding:0;margin:0">
+        <legend class="label">Time to credit <span class="hint">Maximum 8 hours</span></legend>
+        <div class="inline-fields">
+          <label for="hrs" class="sr-only">Hours</label>
+          <input type="number" id="hrs" name="hours" min="0" max="8" inputmode="numeric" value="{{ cm // 60 }}"><span>h</span>
+          <label for="mins" class="sr-only">Minutes</label>
+          <input type="number" id="mins" name="minutes" min="0" max="59" step="5" inputmode="numeric" value="{{ cm % 60 }}"><span>min</span>
+        </div>
+      </fieldset>
+      <label for="remarks">Remarks <span class="hint">Needed only if you return it</span></label>
+      <input type="text" id="remarks" name="remarks">
+      <div class="actions">
+        <button name="action" value="return" class="btn-danger">Return to student</button>
+        <button name="action" value="approve" class="btn-success">{{ icon('check') }}Approve</button>
+      </div>
+    </form>
+  </section>
+{% endif %}
+{% endblock %}

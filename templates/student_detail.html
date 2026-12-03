@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{{ s.last_name }}, {{ s.first_name }}{% endblock %}
+{% block content %}
+<p class="no-print" style="margin-bottom:8px"><a href="{{ url_for('my_students') }}">{{ icon('back') }}{{ 'Hours' if current_user.role == 'admin' else 'My students' }}</a></p>
+<div class="page-head">
+  <div>
+    <h1>{{ s.last_name }}, {{ s.first_name }}</h1>
+    <p>{{ s.login_id }} · {{ s.program or '' }} {{ s.section or '' }}</p>
+  </div>
+  <button type="button" class="btn-secondary btn-sm no-print" onclick="window.print()">{{ icon('printer') }}Print</button>
+</div>
+
+<div class="stats">
+  <div class="stat primary"><span class="value">{{ s.approved | hm }}</span><span class="label">Total approved</span></div>
+  <div class="stat"><span class="value">{{ s.days }}</span><span class="label">Approved days</span></div>
+  <div class="stat"><span class="value">{{ (s.waiting | hm) if s.waiting_days else '0 h' }}</span><span class="label">Waiting</span></div>
+  <div class="stat"><span class="value">{{ s.lates }}</span><span class="label">Times late</span></div>
+</div>
+
+<h2>Daily documents</h2>
+{% if days %}
+  <ul class="list" aria-label="Daily documents">
+    {% for d in days %}
+      <li>
+        <a class="list-item" href="{{ url_for('view_day', day_id=d.id, back=request.path) }}">
+          <span class="main">
+            <span class="title">{{ d.day | longdate }}</span>
+            <span class="meta">
+              <span>{{ d.time_in | t12 }} – {{ d.time_out | t12 }}</span>
+              <span>Rendered {{ d.computed_minutes | hm }}</span>
+              {% if d.late_minutes %}<span class="badge b-late">Late {{ d.late_minutes | hm }}</span>{% endif %}
+            </span>
+          </span>
+          <span class="end">
+            <span class="figure">{{ d.credited_minutes | hm if d.status == 'approved' else '—' }}</span>
+            <span class="badge b-{{ d.status }}">{{ STATUS_LABELS[d.status] }}</span>
+          </span>
+          {{ icon('chevron', 'chev') }}
+        </a>
+      </li>
+    {% endfor %}
+    <li class="list-foot"><span>Total approved</span><span>{{ s.approved | hm }}</span></li>
+  </ul>
+{% else %}
+  <div class="card empty">{{ icon('calendar') }}<p>No duty days yet.</p></div>
+{% endif %}
+{% endblock %}

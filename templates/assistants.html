@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}My assistants{% endblock %}
+{% block content %}
+<div class="page-head"><div>
+  <h1>My assistants</h1>
+  <p>Assistants check your students' documents. You still give the final approval.</p>
+</div></div>
+
+{% if rows %}
+  <ul class="list" aria-label="Assistants">
+    {% for u in rows %}
+      <li class="list-item">
+        <span class="main">
+          <span class="title">{{ u.last_name }}, {{ u.first_name }}</span>
+          <span class="meta"><span>{{ u.login_id }}</span><span>{{ u.role | capitalize }}</span><span>{{ u.checked_count }} checked</span></span>
+        </span>
+        <details class="confirm confirm-inline">
+          <summary class="btn btn-danger btn-sm"><span class="when-closed">Remove<span class="sr-only"> {{ u.first_name }} {{ u.last_name }}</span></span><span class="when-open">Cancel</span></summary>
+          <div class="confirm-panel">
+            <p>Remove <b>{{ u.first_name }}</b> as your assistant?</p>
+            <form method="post">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="action" value="remove">
+              <input type="hidden" name="user_id" value="{{ u.id }}">
+              <button class="btn-sm btn-block">Yes, remove</button>
+            </form>
+          </div>
+        </details>
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <div class="card empty">{{ icon('user-plus') }}<p>No assistants yet. Add one below.</p></div>
+{% endif %}
+
+<div class="grid-2" style="margin-top:16px">
+  <form method="post" class="card">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="action" value="add">
+    <h2>Add someone with an account</h2>
+    <p class="muted small">A student assistant or another teacher.</p>
+    <label for="a_id">Student ID or username</label>
+    <input type="text" id="a_id" name="login_id" required autocomplete="off">
+    <div class="actions"><button>{{ icon('user-plus') }}Add assistant</button></div>
+  </form>
+  <form method="post" class="card">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="action" value="create">
+    <h2>Create a new account</h2>
+    <p class="muted small">For someone without an account. Their temporary password is shown once.</p>
+    <div class="field-row">
+      <div><label for="c_fn">First name</label><input type="text" id="c_fn" name="first_name" required autocomplete="off"></div>
+      <div><label for="c_ln">Last name</label><input type="text" id="c_ln" name="last_name" required autocomplete="off"></div>
+    </div>
+    <label for="c_id">Username</label><input type="text" id="c_id" name="login_id" required autocomplete="off" autocapitalize="none" placeholder="e.g. jcruz">
+    <div class="actions"><button>Create account</button></div>
+  </form>
+</div>
+{% endblock %}
